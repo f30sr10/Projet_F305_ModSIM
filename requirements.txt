@@ -1,0 +1,8 @@
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+matplotlib>=3.7
+pillow>=9.0          # écriture du GIF de l'animation
+jinja2>=3.1.2        # nécessaire pour les tableaux pandas .style
+tqdm>=4.60           # optionnel (barres de progression)
+notebook>=7.0        # ou jupyterlab / VS Code

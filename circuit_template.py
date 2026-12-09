@@ -661,7 +661,7 @@ def simulate(circuit, x0, v0, params, dt=0.1, t_end=600.0, t_w=300.0, scheme=Non
         C=C, vimp_mean=np.where(C > 0, vsum / np.maximum(C, 1), 0.0), vimp_max=vmax,
         Dmax=Dflat.max(axis=-1), Dmax_f=Dbuf[:, :, mask_f].reshape(R, -1).max(axis=-1),
         D99=np.percentile(Dflat, 99, axis=-1),
-        frac_sat=(Dflat >= b_max - 1e-6).mean(axis=-1),
+        frac_sat=(Dbuf[:, :, mask_f] >= b_max - 1e-6).reshape(R, -1).mean(axis=-1),   # hors véhicule forcé (S3)
         gap_min=gmin, Ebar=E[:, kw:].mean(axis=-1), E=E, t=t, v_mean=v.mean(axis=-1),
         x_final=x, v_final=v, se=se,
     )

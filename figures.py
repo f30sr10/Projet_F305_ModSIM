@@ -17,7 +17,7 @@ def styled(fn):
             return fn(*a, **k)
     return wrapper
 SHORT = {"IDM-debit": "IDM-débit", "SC-ACC": "SC-ACC", "AD-FVD": "AD-FVD", "IDM": "IDM", "OVM": "OVM", "SG-F": "SG-F"}
-LAB = {"IDM-debit": "IDM-débit (S1)", "SC-ACC": "SC-ACC (S2)", "AD-FVD": "AD-FVD (S3)", "IDM": "IDM (réf.)",
+LAB = {"IDM-debit": "IDM-débit (strat. 1)", "SC-ACC": "SC-ACC (strat. 2)", "AD-FVD": "AD-FVD (strat. 3)", "IDM": "IDM (réf.)",
        "OVM": "OVM (réf.)", "SG-F": "SG-F (alternative)"}
 os.makedirs("figures", exist_ok=True)
 
