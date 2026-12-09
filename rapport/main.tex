@@ -1,0 +1,192 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[a4paper,top=1.4cm,bottom=1.3cm,left=1.6cm,right=1.6cm]{geometry}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!50!black]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em}
+\setlist{nosep,leftmargin=1.3em,topsep=0.2em}
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\floatsep}{4pt plus 2pt minus 2pt}
+\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{2pt}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{0pt}{-1.0ex plus -.3ex}{0.5ex}{\normalfont\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{-0.8ex plus -.2ex}{0.3ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\newcommand{\Teff}{T_{\mathrm{eff}}}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Stratégies de suivi de véhicules sur circuit fermé :\\[2pt] débit, sécurité, confort et stabilité}\\[4pt]
+INFO-F305 Modélisation et simulation, ULB 2026--27\\ Groupe 2 : Yassin Saidi, Enga Noukoubon, Cédric Diefe Kemzeu
+\end{center}
+\vspace{-0.6em}
+
+\section{Introduction}
+Dans un modèle de \emph{car-following}, chaque conducteur règle son accélération d'après ce qu'il voit devant lui :
+\[
+\dot v_n = f(s_n, v_n, \Delta v_n),\qquad s_n = x_{n-1}-x_n-\ell,\qquad \Delta v_n = v_{n-1}-v_n ,
+\]
+où $s_n$ est la distance au véhicule de devant (le \emph{leader}), $\Delta v_n$ la vitesse relative et $\ell=5$~m la longueur d'une voiture. Le choix de $f$ suffit à faire apparaître des bouchons « fantômes », comme dans l'expérience de Sugiyama et al.~(2008) sur un anneau.
+
+Le but est de concevoir trois fonctions $f$ (débit, freinages doux, amortissement des ondes) et de les comparer sur trois scénarios et quatre critères. Notre démarche : partir de l'IDM (Treiber et al., 2000), mesurer ce qui ne va pas, puis construire une stratégie par défaut observé. L'IDM et l'OVM (Bando et al., 1995) servent de références, avec leurs paramètres habituels.
+
+\section{Modèle, critères et outils}
+\textbf{Simulateur.} On simule une seule file de voitures sur le circuit (la géométrie n'intervient que par la longueur $L$). L'accélération est bornée à $[-9,\,3]$~m/s² et la vitesse à $[0,\,30]$~m/s. Si $s_n<0$, la collision est comptée, le suiveur est replacé contre son leader avec sa vitesse, et la simulation continue. Une voiture qui reste collée à son leader peut donc être recomptée à chaque pas : pour l'OVM, cela donne des milliers d'« événements » par simulation. Cinq tests automatiques le vérifient.
+
+\textbf{Intégration.} On a comparé les quatre schémas vus en TP sur S1, contre une solution de référence très fine. À $\Delta t=0{,}1$~s, Euler et Euler--Cromer (ordre 1) font des erreurs de position de 6~mm à 0,5~m, contre moins de 3~mm pour Heun (ordre 2 observé). RK4 n'atteint pas son ordre 4, car nos lois ne sont pas lisses ($\max$, saturations). On a retenu \textbf{Heun avec $\Delta t=0{,}1$~s}.
+
+\textbf{Critères}, mesurés sur $[300,600]$~s : le débit $Q$ (calculé à partir des distances parcourues) ; les collisions $C$ et la vitesse relative à l'impact ; la décélération appliquée, avec son maximum $D_{\max}$, son 99\textsuperscript{e} centile $D_{99}$ (moins sensible à un seul pic) et la fraction du temps passée à $-9$~m/s² ; enfin la distance à l'équilibre $E(t)$, nulle quand toutes les voitures ont la même vitesse et le même écart $s_e=L/N-\ell$, dont on donne la moyenne $\bar E$ et le temps $t_\varepsilon$ après lequel elle reste sous $\varepsilon$. S1 et S2 sont moyennés sur 20 graines, avec des intervalles de confiance de Student à 95~\%.
+
+\textbf{Un outil pour prévoir les ondes.} Pour savoir si une loi va créer des bouchons fantômes sans tout simuler, on la linéarise autour de l'équilibre $(s_e,v_e)$, avec $u=\partial_s f$, $w=\partial_v f$ et $d=\partial_{\Delta v}f$. Une petite perturbation est transmise d'une voiture à la suivante avec un gain $|G(i\omega)|$, où $G(p)=(u+dp)/(p^2+(d-w)p+u)$. Si ce gain reste $\le1$ à toutes les fréquences, la perturbation s'atténue en remontant la file : la chaîne est stable (Swaroop \& Hedrick, 1996). Le calcul se ramène à une condition simple :
+\[
+S(s_e)=w^2-2dw-2u\;\ge\;0 .
+\]
+Pour l'OVM, on retrouve bien la condition connue $\kappa\ge2V'(s_e)$ de Bando et al. On s'en est servi pour \emph{régler} nos lois. Ce n'est pas une preuve d'absence de collision : ça, seule la simulation peut le montrer.
+
+\section{Nos trois stratégies}
+Mesuré seul, l'IDM ne provoque aucune collision mais a trois défauts : son débit plafonne à 1793~véh/h ; en S3, ses suiveurs freinent à 5,4~m/s² alors que son freinage de confort est de 1,5~m/s² ; et des ondes apparaissent vers $N=50$ ($D_{99}=0{,}72$~m/s²). Chaque stratégie s'attaque à l'un de ces défauts. Le tableau~\ref{tab:params} donne leurs paramètres, fixés une fois pour toutes.
+
+\subsection{IDM-débit : maximiser le débit sous contrainte de sécurité}
+Dans l'IDM, la distance que le conducteur veut garder est $s^*=s_0+vT-\frac{v\Delta v}{2\sqrt{ab}}$, et $f=a\,[1-(v/v_0)^\delta-(s^*/s)^2]$. Le temps de suivi $T$ (1,5~s) fixe directement le débit. On a construit la stratégie par essais successifs, en écrivant chaque prédiction \emph{avant} de lancer le test (figure~\ref{fig:strat1}).
+
+\begin{enumerate}[leftmargin=1.5em]
+\item \textbf{Réduire $T$.} Passer de 1,5 à 0,8~s fait monter le débit à $N=30$ de 1793 à 2652~véh/h. Mais en S1, des bouchons fantômes apparaissent ($\bar E$ passe de 0,02 à 1,69) et le débit ne bouge plus. En S3, l'écart minimal tombe à 1,6~m, sous $s_0=2$~m. On a donc ajouté un critère de sécurité, « écart minimal $\ge2$~m », en plus de $C=0$.
+\item \textbf{Un temps de suivi qui s'adapte.} L'idée : rouler serré quand tout est calme, mais reprendre de la marge dès que le leader se rapproche :
+\[
+\Teff = T_{\min} + k\,\max(0,-\Delta v),\qquad \Teff\ \text{remplace}\ T\ \text{dans}\ s^*.
+\]
+Avec $T_{\min}=0{,}8$~s et $k=0{,}5$, le débit en S1 double (793 → 1486) et les bouchons disparaissent. Avec $k=0$, à $T_{\min}$ égal, ils sont toujours là (fig.~\ref{fig:strat1}c) : c'est donc bien $k$ qui stabilise. Des temps de suivi variables existent déjà pour les régulateurs de vitesse adaptatifs (ACC), mais en fonction de la vitesse (Wang \& Rajamani, 2004). Le nôtre dépend de la vitesse de rapprochement.
+\item \textbf{Grille $T_{\min}\times k$.} Sur 33 combinaisons, $T_{\min}$ pilote le débit, et $k$ devient décisif à forte densité : à $N=90$, le débit passe de 0,9 à $2{,}1\cdot10^3$~véh/h quand $k$ va de 0,3 à 0,7. Toutes les combinaisons sont « sûres », jusqu'à 4236~véh/h de moyenne pour $T_{\min}=0{,}3$~s.
+\item \textbf{Pourquoi tout passe ?} En S3 ($N=40$), chaque voiture a 19,4~m devant elle : l'urgence n'est jamais testée à écart serré. Refait à $N=90$, le freinage d'urgence montre que $T_{\min}=0{,}3$~s s'arrête à 1,7~m du leader, contre 2,2~m pour l'IDM.
+\end{enumerate}
+Conclusion : sans temps de réaction, le modèle ne pénalise presque pas un $T$ très court et ne peut donc pas fixer seul la limite de sécurité. On l'a fixée de l'extérieur, avec $T_{\min}=0{,}6$~s, l'écart utilisé par les régulateurs coopératifs CACC (FHWA, 2017), et $k=0{,}7$ (au-delà, le gain est inférieur à 0,5~\%). IDM-débit représente donc des véhicules automatisés, pas des humains.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.9\linewidth]{fig1_strategie1.pdf}
+\caption{Construction d'IDM-débit (évaluation rapide : S1 sur 20 graines, S2 à $N=30\ldots90$ sur 5 graines, S3). (a) Réduire $T$ seul (gris foncé) rapporte peu ; $\Teff$ (orange) double le débit. (b) Débit à $N=90$ : $k$ est déterminant à forte densité ; le cadre bleu marque notre choix. (c) Sans $k$, les bouchons fantômes restent en S1 ; avec $k=0{,}7$, ils disparaissent.}
+\label{fig:strat1}
+\end{figure}
+
+\subsection{SC-ACC : éviter les freinages brusques}
+On part d'un régulateur PD qui vise un écart temporel constant $T$, comme un ACC (Ioannou \& Chien, 1993). On lui ajoute deux choses. D'abord, une saturation douce : la commande ne dépasse jamais $a_c$ en accélération ni $b_c$ en freinage. Ensuite, un terme d'urgence qui n'agit que si la décélération nécessaire pour ne pas toucher le leader, $b_{\rm req}$, dépasse $b_c$ (idée reprise de Kesting et al., 2010) :
+\[
+g=k_s(s-s_0-Tv)+k_v\Delta v,\quad f_{\rm pd}=\begin{cases}a_c\tanh(g/a_c) & g>0\\ b_c\tanh(g/b_c) & g\le0\end{cases},\quad b_{\rm req}=\frac{\max(-\Delta v,0)^2}{2\max(s-s_m,\,0{,}05)},\quad f=f_{\rm pd}-\kappa\,(b_{\rm req}-b_c)_+ .
+\]
+En conduite normale, $|f|\le b_c$ : le confort est garanti par construction. La condition de stabilité se calcule à la main, $k_sT^2+2k_vT\ge2$ ; elle vaut 3,89 avec nos valeurs. Pour la calibration, $b_c=2{,}5$~m/s² donne le freinage d'urgence le plus doux (4,5~m/s² pour $b_c=1{,}5$, 2,9 pour $b_c=3$), et $T=1{,}2$~s ferait remonter ce freinage à 9~m/s².
+
+\subsection{AD-FVD : amortir les ondes stop-and-go}
+L'OVM, $f=\kappa(V(s)-v)$, reproduit les bouchons de Sugiyama. Le FVDM (Jiang et al., 2001) les supprime en ajoutant un terme $\lambda\Delta v$. Nous rendons cet amortissement dépendant de l'écart :
+\[
+f=\kappa\big(V(s)-v\big)+\lambda(s)\,\Delta v,\qquad V(s)=V_p\tanh\!\Big(\tfrac{(s-s_0)_+}{s_d}\Big),\qquad \lambda(s)=\lambda_0+\lambda_1\tfrac{s_{\rm ref}}{s+s_{\rm ref}} .
+\]
+La condition de stabilité devient $\kappa+2\lambda(s_e)\ge2V'(s_e)$. Comme $V'$ est grand aux petits écarts, là où naissent les ondes, on y met le plus d'amortissement. Loin du leader, $\lambda$ reste modéré. Avec $s_d=16$~m, on a $S\ge0$ pour tout $s_e\in[2,45]$~m ; avec $s_d=8$~m, le débit serait plus élevé mais la loi deviendrait instable.
+
+\textbf{Est-ce que $\lambda(s)$ sert vraiment ?} On l'a comparé à un $\lambda$ constant, sur des graines de calibration. Un $\lambda$ constant \emph{faible} (1,2) est à peine stable ($S_{\min}=0{,}08$) : environ 8 fois plus d'ondes en S2, 2,9~m de marge en S3 au lieu de 5,5~m, et des collisions dès 0,5~s de temps de réaction. Un $\lambda$ constant \emph{fort} (2,5) fait aussi bien sans retard, mais sature à 9~m/s² dès 0,3~s de retard, contre 5,7 pour AD-FVD. $\lambda(s)$ est donc un compromis entre les deux, avec un avantage réel mais modeste. L'OVM de référence est exactement AD-FVD avec $\lambda=0$.
+
+\begin{table}[t]
+\centering\small
+\caption{Paramètres retenus, identiques dans tous les scénarios. Les références (IDM, OVM) ne sont pas ajustées ; l'OVM utilise les mêmes $V$ et $\kappa$ qu'AD-FVD.}
+\label{tab:params}
+\begin{tabular}{@{}lp{0.84\linewidth}@{}}
+\toprule
+IDM-débit & $T_{\min}=0{,}6$~s (temps de suivi au calme), $k=0{,}7$~s/(m/s) (hausse de $T$ par m/s de rapprochement) ; comme l'IDM : $a=1$~m/s², $b=1{,}5$~m/s², $v_0=30$~m/s, $s_0=2$~m, $\delta=4$\\
+SC-ACC & $k_s=0{,}2$~s$^{-2}$, $k_v=0{,}9$~s$^{-1}$ (gains sur l'écart et sur $\Delta v$), $T=1{,}8$~s (écart temporel visé), $s_0=2$~m, $a_c=1{,}5$ et $b_c=2{,}5$~m/s² (bornes de confort), $\kappa=4$ (gain d'urgence), $s_m=2$~m (marge de $b_{\rm req}$)\\
+AD-FVD & $V_p=25$~m/s (vitesse optimale max.), $s_d=16$~m (échelle d'écart), $s_0=2$~m, $\kappa=0{,}8$~s$^{-1}$ (sensibilité), $\lambda_0=1{,}2$ et $\lambda_1=1{,}6$~s$^{-1}$ (amortissement de base / à écart court), $s_{\rm ref}=10$~m\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Résultats}
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\caption{Synthèse. S1 : 20 graines ; les IC à 95~\% sont nuls sauf pour l'OVM ($C=1360\pm91$). S2 : 19 densités × 20 graines. S3 : départ de l'équilibre propre à chaque loi ; $D_{\max}$ des \emph{suiveurs} (celui qui pile est à 9~m/s² par construction) ; retour = temps après le freinage pour que $E<0{,}05$.}
+\label{tab:res}
+\begin{tabular}{@{}l rrrr r rrr rrrr@{}}
+\toprule
+& \multicolumn{4}{c}{S1 — anneau, $N=22$} & \multicolumn{4}{c}{S2 — $N=10\ldots139$} & \multicolumn{4}{c}{S3 — urgence, $N=40$}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(l){10-13}
+& $Q$ & $C$ & $\bar E$ & $t_{0,05}$ & $Q_{\max}$ ($N$) & $C$ tot. & $D_{99}$ max & écart min. & $C$ & $D_{\max}$ & écart min. & retour\\
+\midrule
+IDM-débit & 1980 & 0 & $<10^{-12}$ & 11,7 s & 3483 (50) & 0 & 0,78 & 1,8 m & 0 & 8,1 & 6,4 m & 127 s\\
+SC-ACC & 661 & 0 & $<10^{-12}$ & 7,0 s & 1713 (20) & 0 & 0,005 & 2,0 m & 0 & 2,5 & 3,6 m & 73 s\\
+AD-FVD & 1830 & 0 & $<10^{-12}$ & 4,6 s & 3016 (50) & 0 & 0,005 & 2,0 m & 0 & 8,6 & 5,5 m & 70 s\\
+\midrule
+IDM & 793 & 0 & 0,023 & 8,4 s\textsuperscript{*} & 1793 (30) & 0 & 0,72 & 2,0 m & 0 & 5,4 & 4,0 m & $\infty$\\
+OVM & 1251 & 1360 & 1,85 & $\infty$ & 2286 (30) & $9{,}7\cdot10^5$ & 9 & 0 & 280 & 9,0 & 0 & $\infty$\\
+\bottomrule
+\multicolumn{13}{@{}l}{\footnotesize\textsuperscript{*} 19 graines sur 20. La fraction du temps passée à $-9$~m/s² est nulle partout sauf pour l'OVM (0,8~\% des suiveurs en S3).}
+\end{tabular}
+\end{table}
+
+\textbf{S1 (anneau de Sugiyama).} Nos trois stratégies reviennent exactement à l'équilibre ($\bar E<10^{-12}$). C'est pour ça que les intervalles de confiance sont nuls : quelle que soit la graine, on finit dans le même état, et le débit est simplement le débit d'équilibre $3600\,Nv_e/L$. Le classement suit donc la vitesse d'équilibre de chaque loi : IDM-débit (1980) > AD-FVD (1830) > IDM (793) > SC-ACC (661). L'IDM, à la limite de la stabilité ($S_{\min}=-0{,}05$), ne revient pas tout à fait. L'OVM reproduit les ondes de Sugiyama (fig.~\ref{fig:s1s3}c) : 1360 collisions par simulation, avec des impacts à 6,7~m/s en moyenne. Le seul terme $\lambda(s)\Delta v$ d'AD-FVD les fait toutes disparaître.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.86\linewidth]{fig2_S2.pdf}
+\caption{S2 : les quatre critères en fonction de $N$ (moyenne et IC à 95~\% sur 20 graines, stade de 977~m, disposition aléatoire).}
+\label{fig:s2}
+\end{figure}
+
+\textbf{S2 (balayage en densité, fig.~\ref{fig:s2}).} À part l'OVM (collisions dès $N=25$), aucune loi ne provoque de collision sur ses 380 simulations. IDM-débit a le meilleur débit jusqu'à $N\approx80$, avec un maximum de 3483~véh/h contre 1793 pour l'IDM. Au-delà, des ondes modérées apparaissent et l'écart minimal descend à 1,8~m, sous notre propre critère de 2~m. On l'explique ainsi : $k$ est multiplié par $v$, donc il n'agit plus quand les voitures roulent lentement. Quand le leader s'éloigne, IDM-débit se comporte d'ailleurs comme un IDM avec $T=0{,}6$~s, qui est instable. AD-FVD et SC-ACC, elles, restent à l'équilibre à toutes les densités. Le $\bar E$ élevé à $N\le15$ n'est pas une instabilité : en circulation libre, rien n'égalise les écarts de départ, tirés au hasard.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.55\linewidth]{fig3_S1_S3.pdf}
+\caption{(a) S1 : $E(t)$ moyen sur 20 graines. (b,c) Diagrammes espace-temps de S1 pour AD-FVD et pour l'OVM ($\lambda=0$) : les bandes obliques sont des ondes stop-and-go. (d--h) S3 : vitesse de chaque véhicule après le freinage du véhicule 0 à $t=200$~s ; l'onde remonte la file et s'éteint (d--f) ou persiste (g,h).}
+\label{fig:s1s3}
+\end{figure}
+
+\textbf{S3 (freinage d'urgence, fig.~\ref{fig:s1s3}d--h).} Seul l'OVM a des collisions (280, avec des impacts jusqu'à 16,7~m/s). SC-ACC encaisse l'urgence avec un freinage de 2,5~m/s² seulement. IDM-débit garde la plus grande marge (6,4~m, car $\Teff$ grandit dès que le leader freine), mais il freine fort (8,1~m/s²). AD-FVD freine presque à la limite (8,6~m/s²), mais c'est elle qui revient le plus vite à l'équilibre. L'IDM et l'OVM ne reviennent jamais. Refait à $N=90$, le test place SC-ACC en tête (3,3~m d'écart minimal) et IDM-débit en dernier parmi les nôtres (1,8~m, contre 2,2~m pour l'IDM).
+
+\section{Compromis}
+Une stratégie est sur le \emph{front de Pareto} si aucune autre ne fait mieux qu'elle à la fois en débit et en freinage. Selon le couple ($Q$, $D_{99}$), le front est formé par AD-FVD et par SG-F (fig.~\ref{fig:pareto}a). SG-F est une loi de type Gipps (1981), essayée d'abord pour la stratégie 1 : elle roule à la vitesse maximale qui permet encore de s'arrêter si le leader pile. Si l'on regarde plutôt le freinage d'urgence de S3 (fig.~\ref{fig:pareto}b), c'est SC-ACC qui est sur le front.
+
+IDM-débit est dominée par SG-F, et pas de peu (2606 contre 3139~véh/h de débit moyen). On a quand même écarté SG-F, car sa sécurité ne tient qu'avec une réaction instantanée : à $N=90$, elle s'arrête à 1,0~m du leader, et des collisions apparaissent dès qu'on ajoute un retard.
+
+Le compromis central : plus de débit demande des écarts plus courts, donc un freinage d'urgence plus fort et plus de sensibilité au retard ; le confort s'achète avec de grands écarts, donc moins de débit. AD-FVD offre le meilleur équilibre global, au prix d'un freinage d'urgence fort.
+
+\begin{figure}[!t]
+\centering\includegraphics[width=0.86\linewidth]{fig4_pareto_ext.pdf}
+\caption{(a,b) Fronts de Pareto : débit moyen de S2 ($N\le100$) contre $D_{99}$ moyen (a) et contre le freinage d'urgence des suiveurs en S3 (b). Croix rouge : stratégie avec collisions, exclue du front. (c) Collisions en S2 ($N=50$, 10 graines) selon le temps de réaction $\tau$. (d) $D_{99}$ en S1 quand une partie des « humains » (IDM avec $T=1$~s, qui forment des bouchons) est remplacée par nos stratégies.}
+\label{fig:pareto}
+\end{figure}
+
+\section{Extensions}
+\textbf{Temps de réaction} (fig.~\ref{fig:pareto}c). On évalue $f$ sur l'état à $t-\tau$ (historique des accélérations, règle des trapèzes). SC-ACC est la plus robuste de nos stratégies : rien ne change jusqu'à 0,5~s et les collisions n'apparaissent qu'à 1~s. IDM-débit sature déjà en freinage à $\tau=0{,}3$~s (débit 3483 → 2031) et a des collisions à 0,8~s : notre choix $T_{\min}=0{,}6$~s suppose donc $\tau<0{,}3$~s, ce qui correspond à des véhicules automatisés. AD-FVD devient instable quand $\tau$ approche $1/\lambda$ (plus de 1500 collisions à 0,8~s). L'IDM, plus prudent, n'en a aucune jusqu'à 1~s.
+
+\textbf{Trafic mixte} (fig.~\ref{fig:pareto}d). Sur l'anneau S1, des « humains » (IDM avec $T=1$~s) forment des bouchons fantômes ($D_{99}=1{,}85$~m/s², $Q=805$~véh/h). En remplacer seulement 20~\% par des SC-ACC suffit à presque supprimer les ondes ($D_{99}=0{,}08$) et à augmenter le débit (1038~véh/h) : le freinage doux absorbe la perturbation au lieu de la transmettre. AD-FVD et IDM-débit demandent environ 50~\% de véhicules équipés.
+
+\section{Limites et conclusion}
+Le modèle n'a qu'une voie (pas de courbure, pas de dépassement) et, sans temps de réaction, il favorise les écarts très courts : c'est pour ça qu'on a dû fixer nous-mêmes $T_{\min}$. À forte densité, IDM-débit descend à 1,8~m d'écart, sous notre critère ; plafonner $\Teff$ ou rendre $k$ actif à basse vitesse sont les pistes suivantes. « Sans collision » reste un constat de simulation et nos paramètres viennent de grilles réduites.
+Chaque stratégie atteint l'objectif qui la motive, sans collision. IDM-débit multiplie le débit de l'IDM par 2,5 en S1. SC-ACC limite le freinage d'urgence à 2,5~m/s². AD-FVD supprime les ondes à toutes les densités. Aucune ne domine les autres : le bon choix dépend de ce qu'on privilégie (débit, confort ou stabilité) et de qui conduit, un humain ou un véhicule automatisé.
+
+\vspace{0.3em}
+{\footnotesize
+\textbf{Usage de l'IA.} Une IA générative (Claude) a été utilisée pour expliquer des notions, répondre à nos questions sur certains concepts, et améliorer la syntaxe, la rédaction et le rendu final. Lors de la phase finale d'amélioration de notre travail, c'est elle qui a suggéré l'ablation de $\lambda(s)$ (section 3.3) ; nous l'avons jugée pertinente et l'avons intégrée.
+
+\textbf{Références.}
+Bando M. et al. (1995), \emph{Phys. Rev. E} 51, 1035. —
+FHWA (2017), \emph{CACC Human Factors Study: Experiment 4}, FHWA-HRT-17-024. —
+Gipps P.G. (1981), \emph{Transp. Res. B} 15(2), 105--111. —
+Ioannou P.A., Chien C.C. (1993), \emph{IEEE Trans. Veh. Tech.} 42(4), 657--672. —
+Jiang R., Wu Q., Zhu Z. (2001), \emph{Phys. Rev. E} 64, 017101. —
+Kesting A., Treiber M., Helbing D. (2010), \emph{Phil. Trans. R. Soc. A} 368, 4585--4605. —
+Sugiyama Y. et al. (2008), \emph{New J. Phys.} 10, 033001. —
+Swaroop D., Hedrick J.K. (1996), \emph{IEEE Trans. Aut. Contr.} 41(3), 349--357. —
+Treiber M., Hennecke A., Helbing D. (2000), \emph{Phys. Rev. E} 62, 1805. —
+Wang J., Rajamani R. (2004), \emph{IEEE Trans. Veh. Tech.} 53(5), 1480--1490.
+}
+
+\end{document}
